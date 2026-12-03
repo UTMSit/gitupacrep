@@ -669,7 +669,9 @@ def main(stdscr):
                 step = 1
                 continue
             if data is None:
-                return
+                # Esc in a form means "go back to the previous step".
+                step = 1
+                continue
             cfg.hostname = data["Hostname"].strip() or "comrun7"
             cfg.locale = data["Locale"].strip() or "C.UTF-8"
             cfg.keymap = data["Keymap"].strip() or "us"
@@ -701,7 +703,9 @@ def main(stdscr):
                     step = 3
                     break
                 if data is None:
-                    return
+                    # Esc in a form means "go back to the previous step".
+                    step = 3
+                    break
                 efi = data["EFI partition size (MiB)"].strip()
                 swap = data["Swap size (MiB, 0 = none)"].strip()
                 bios = parse_yes_no(data["Install BIOS GRUB (yes/no)"])

@@ -21,7 +21,7 @@ export COMRUN7_ROOT
 DEV="${1:-}"
 
 if [ "$(id -u)" != "0" ]; then
-    echo "Run as root: sudo install-comrun7 /dev/sdX" >&2
+    echo "Run as root: $0 /dev/sdX" >&2
     exit 1
 fi
 
@@ -37,6 +37,14 @@ case "$DEV" in
 esac
 
 [ -b "$DEV" ] || { echo "Not a block device: $DEV" >&2; exit 2; }
+
+for tool in sgdisk partprobe mkfs.ext4 mkfs.vfat mount umount tar awk grep sed; do
+    command -v "$tool" >/dev/null 2>&1 || {
+        echo "missing installer tool: $tool" >&2
+        echo "install the required tool before retrying the install" >&2
+        exit 1
+    }
+done
 
 REMOVABLE="$(lsblk -no RM "$DEV" 2>/dev/null | head -n 1 | tr -d '[:space:]' || true)"
 if [ "$REMOVABLE" != "1" ] && [ "${COMRUN7_FORCE_DISK:-0}" != "1" ]; then
@@ -126,7 +134,12 @@ printf 'Type YES to continue: '
 read -r ANSWER
 [ "$ANSWER" = "YES" ] || { echo "Cancelled."; exit 0; }
 
-for part in "${DEV}1" "${DEV}2" "${DEV}3" "${DEV}p1" "${DEV}p2" "${DEV}p3"; do
+case "$DEV" in
+    /dev/nvme?n?) PARTS="${DEV}p1 ${DEV}p2 ${DEV}p3 ${DEV}p4" ;;
+    *)            PARTS="${DEV}1 ${DEV}2 ${DEV}3 ${DEV}p1 ${DEV}p2 ${DEV}p3 ${DEV}p4" ;;
+esac
+
+for part in $PARTS; do
     mountpoint="$(findmnt -rn -S "$part" -o TARGET 2>/dev/null || true)"
     [ -n "$mountpoint" ] && umount "$mountpoint" 2>/dev/null || true
 done
