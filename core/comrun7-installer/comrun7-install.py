@@ -367,7 +367,7 @@ def new_user(stdscr, existing_names):
         except Exception as exc:
             message(stdscr, "Hash failed", str(exc))
             continue
-        home = data["Home directory"].strip() or ("/home/" + name)
+        home = "/home/" + name
         for key in ("UID (blank = auto)", "GID (blank = auto)", "Home mode"):
             if data[key] and re.search(r"[^0-9]", data[key]):
                 message(stdscr, "Invalid number", key + " must contain digits only.")
@@ -402,9 +402,9 @@ def edit_users(stdscr, cfg):
             continue
         if choice > len(cfg.users):
             return True
-        # Selected an existing user: offer delete or password change.
+        # Selected an existing user: change password, edit, or delete.
         sub = menu(stdscr, "User " + cfg.users[choice]["name"],
-                   ["Change password", "Delete user", "Back"])
+                   ["Change password", "Edit user", "Delete user", "Back"])
         if sub == 0:
             password = ask_password(stdscr, "new password for " + cfg.users[choice]["name"])
             if password:
@@ -413,6 +413,20 @@ def edit_users(stdscr, cfg):
                 except Exception as exc:
                     message(stdscr, "Hash failed", str(exc))
         elif sub == 1:
+            u = cfg.users[choice]
+            data = form(stdscr, "Edit user " + u["name"], [
+                ("Full name / GECOS", u["gecos"], False),
+                ("Home directory", u["home"], False),
+                ("Shell", u["shell"], False),
+                ("Groups (comma separated)", u["groups"], False),
+            ], back=True)
+            if data is not None and data != "__back__":
+                cfg.users[choice]["gecos"] = data["Full name / GECOS"].strip() or u["gecos"]
+                cfg.users[choice]["home"] = data["Home directory"].strip() or u["home"]
+                cfg.users[choice]["shell"] = data["Shell"].strip() or u["shell"]
+                groups = re.sub(r"[\s|]+", " ", data["Groups (comma separated)"].strip())
+                cfg.users[choice]["groups"] = ",".join(g for g in groups.split(",") if g)
+        elif sub == 2:
             del cfg.users[choice]
         elif sub is None:
             continue
