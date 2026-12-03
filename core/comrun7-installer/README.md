@@ -49,7 +49,6 @@ there.
 
 ```sh
 python3 comrun7-install.py
-# after installing the package manually: comrun7-install
 ```
 
 The TUI asks for:
@@ -82,8 +81,18 @@ you also want the serial console entry.
 
 ## 2. Fully manual install
 
-These are the same steps the backend performs. Run them as root from the
-LiveCD. Replace `/dev/sda` with the intended disk.
+The same steps the backend performs are wrapped in one script:
+
+```sh
+install-manual.sh /dev/sda
+```
+
+From a booted LiveCD the script is at `/usr/share/comrun7/install-manual.sh`
+and from a clone of the repository at the repository root. Run it as root and
+answer the final `YES` confirmation.
+
+The following sections show the individual steps; they mirror what the script
+does.
 
 ### Partition and format
 
