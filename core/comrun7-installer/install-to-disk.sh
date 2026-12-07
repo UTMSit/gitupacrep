@@ -13,6 +13,21 @@ set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
+# Clear, parseable progress output.  The guided installer shows the "==>"
+# phase lines as a step counter and a progress bar, and people running this
+# script by hand can follow the same messages.
+PHASE_TOTAL=6
+say() {
+    printf '==> %s\n' "$*"
+}
+phase() {
+    printf '==> [%s/%s] %s\n' "$1" "$PHASE_TOTAL" "$2"
+}
+fail() {
+    printf '\nERROR: %s\n' "$*" >&2
+    exit 1
+}
+
 # Some helper scripts inherited from the build environment expect this to be
 # set.  In a booted LiveCD the current root is the install source.
 COMRUN7_ROOT="${COMRUN7_ROOT:-/}"
@@ -21,8 +36,7 @@ export COMRUN7_ROOT
 DEV="${1:-}"
 
 if [ "$(id -u)" != "0" ]; then
-    echo "Run as root: $0 /dev/sdX" >&2
-    exit 1
+    fail "This installer must run as root. Re-run it with: sudo $0 /dev/sdX"
 fi
 
 case "$DEV" in
@@ -30,26 +44,30 @@ case "$DEV" in
     *)
         echo "Usage: $0 /dev/sdX" >&2
         echo >&2
+        echo "Pick a whole disk, not a partition: /dev/sda, not /dev/sda1." >&2
+        echo >&2
         echo "Available disks:" >&2
         lsblk -o NAME,SIZE,TYPE,MODEL >&2 || true
         exit 2
         ;;
 esac
 
-[ -b "$DEV" ] || { echo "Not a block device: $DEV" >&2; exit 2; }
+[ -b "$DEV" ] || fail "$DEV is not a block device. Run 'lsblk' to see the disks."
 
 for tool in sgdisk partprobe mkfs.ext4 mkfs.vfat mount umount tar awk grep sed; do
-    command -v "$tool" >/dev/null 2>&1 || {
-        echo "missing installer tool: $tool" >&2
-        echo "install the required tool before retrying the install" >&2
-        exit 1
-    }
+    command -v "$tool" >/dev/null 2>&1 || \
+        fail "The installer needs '$tool' but it is not available. Install it and run the installer again."
 done
 
 REMOVABLE="$(lsblk -no RM "$DEV" 2>/dev/null | head -n 1 | tr -d '[:space:]' || true)"
 if [ "$REMOVABLE" != "1" ] && [ "${COMRUN7_FORCE_DISK:-0}" != "1" ]; then
-    echo "Refusing to install to a non-removable disk ($DEV)." >&2
-    echo "Set COMRUN7_FORCE_DISK=1 if this is the intended T420 drive." >&2
+    cat >&2 <<EOF
+Refusing to install to $DEV because it is not a removable disk.
+This guard exists so a wrong device name cannot erase your real disk.
+If $DEV is really the intended install disk, re-run with:
+
+    COMRUN7_FORCE_DISK=1 $0 $DEV
+EOF
     exit 2
 fi
 
@@ -60,7 +78,7 @@ for dir in /run/initramfs/cdrom/boot /boot; do
         break
     fi
 done
-[ -n "$SRC_BOOT" ] || { echo "Cannot find vmlinuz/initrd.gz on the live media" >&2; exit 1; }
+[ -n "$SRC_BOOT" ] || fail "Cannot find the kernel (vmlinuz) and initrd.gz on the live media. Boot the LiveCD again and retry."
 
 ROOTFS_PROFILE=/etc/comrun7/rootfs.conf
 if [ -f "$ROOTFS_PROFILE" ]; then
@@ -122,17 +140,40 @@ INSTALL_SWAP_SIZE_MB="${INSTALL_SWAP_SIZE_MB:-0}"
 INSTALL_BIOS_GRUB="${INSTALL_BIOS_GRUB:-1}"
 INSTALL_SERIAL_ENTRY="${INSTALL_SERIAL_ENTRY:-0}"
 
-case "$INSTALL_EFI_SIZE_MB" in *[!0-9]*|'') echo "invalid EFI size" >&2; exit 2 ;; esac
-case "$INSTALL_SWAP_SIZE_MB" in *[!0-9]*|'') echo "invalid swap size" >&2; exit 2 ;; esac
-
-echo "This will ERASE ALL DATA on $DEV and install comrun7 ($FS_NAME root)."
-echo "Hostname: $INSTALL_HOSTNAME"
-if [ -n "$INSTALL_USER_NAME" ]; then
-    echo "Primary user: $INSTALL_USER_NAME ($INSTALL_USER_HOME)"
+case "$INSTALL_EFI_SIZE_MB" in
+    *[!0-9]*|'') fail "The EFI partition size must be a whole number of MiB (got '$INSTALL_EFI_SIZE_MB')." ;;
+esac
+case "$INSTALL_SWAP_SIZE_MB" in
+    *[!0-9]*|'') fail "The swap size must be a whole number of MiB (got '$INSTALL_SWAP_SIZE_MB')." ;;
+esac
+if [ "$INSTALL_SWAP_SIZE_MB" -gt 0 ] && ! command -v mkswap >/dev/null 2>&1; then
+    fail "Swap was requested, but 'mkswap' is not available on this live system. Re-run with swap 0, or install the swap tools first."
 fi
-printf 'Type YES to continue: '
+
+DISK_INFO="$(lsblk -dn -o SIZE,MODEL "$DEV" 2>/dev/null | sed 's/  */ /g' || true)"
+USER_LIST="$INSTALL_USER_NAME"
+if [ -n "${COMRUN7_USERS_FILE:-}" ] && [ -f "${COMRUN7_USERS_FILE}" ]; then
+    USER_LIST="$(cut -d'|' -f1 "$COMRUN7_USERS_FILE" | tr '\n' ' ')"
+fi
+cat <<EOF
+
+About to install comrun7
+------------------------
+  Target disk : $DEV  $DISK_INFO
+  Root        : $FS_NAME
+  EFI         : ${INSTALL_EFI_SIZE_MB} MiB
+  Swap        : ${INSTALL_SWAP_SIZE_MB} MiB$([ "$INSTALL_SWAP_SIZE_MB" = 0 ] && echo ' (none)')
+  BIOS GRUB   : $([ "$INSTALL_BIOS_GRUB" = 1 ] && echo yes || echo no)
+  Hostname    : $INSTALL_HOSTNAME
+  Timezone    : $INSTALL_TIMEZONE
+  Users       : ${USER_LIST:-none}
+
+EVERYTHING on $DEV will be erased: partitions, files and other systems.
+
+EOF
+printf 'Type YES to continue, or anything else to cancel: '
 read -r ANSWER
-[ "$ANSWER" = "YES" ] || { echo "Cancelled."; exit 0; }
+[ "$ANSWER" = "YES" ] || { echo "Cancelled. Nothing was written."; exit 0; }
 
 case "$DEV" in
     /dev/nvme?n?) PARTS="${DEV}p1 ${DEV}p2 ${DEV}p3 ${DEV}p4" ;;
@@ -144,6 +185,7 @@ for part in $PARTS; do
     [ -n "$mountpoint" ] && umount "$mountpoint" 2>/dev/null || true
 done
 
+phase 1 $PHASE_TOTAL "Preparing $DEV: unmounting old partitions and writing a new partition table"
 wipefs -a "$DEV" 2>/dev/null || true
 sgdisk -Z "$DEV"
 sgdisk -n 1:0:+1M -t 1:ef02 -c 1:COMRUN7-BIOS "$DEV"
@@ -160,6 +202,7 @@ case "$DEV" in
     *)            P1="${DEV}1"; P2="${DEV}2"; P3="${DEV}3"; P4="${DEV}4" ;;
 esac
 
+phase 2 $PHASE_TOTAL "Formatting the EFI and root filesystems"
 mkfs.vfat -F32 -n COMRUN7-EFI "$P2"
 FORMAT_CMD=$(printf '%s\n' "$MKFS_CMD" | sed "s|%PART%|$P3|g")
 $FORMAT_CMD
@@ -176,12 +219,14 @@ mount "$P2" /mnt/comrun7/boot/efi
 
 # Copy the writable view of the live root, excluding virtual and live-only
 # mount points. The chroot below is the installed root, not the live overlay.
+phase 3 $PHASE_TOTAL "Copying the live system to $DEV (this can take several minutes)"
 cd /
 tar --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./run \
     --exclude=./mnt --exclude=./boot/efi --exclude=./.old_root \
     --exclude=./home \
     -cf - . | (cd /mnt/comrun7 && tar -xf -)
 
+phase 4 $PHASE_TOTAL "Configuring the system: name, users and passwords"
 # --- System identity and user configuration -------------------------------
 TARGET=/mnt/comrun7
 mkdir -p "$TARGET/etc" "$TARGET/home"
@@ -202,7 +247,7 @@ EOF
 if [ -e "$TARGET/usr/share/zoneinfo/$INSTALL_TIMEZONE" ]; then
     ln -sfn "../usr/share/zoneinfo/$INSTALL_TIMEZONE" "$TARGET/etc/localtime"
 else
-    echo "WARNING: timezone $INSTALL_TIMEZONE not found; leaving UTC" >&2
+    echo "NOTE: timezone $INSTALL_TIMEZONE does not exist on this system; UTC will be used." >&2
 fi
 
 # Password helpers. Plaintext never appears in the process list; the helper
@@ -262,9 +307,9 @@ HASHPW="${COMRUN7_HASHPW:-$SCRIPT_DIR/comrun7-hashpw}"
 WRITE_GRUB_CFG="${COMRUN7_WRITE_GRUB_CFG:-$SCRIPT_DIR/write_grub_cfg.sh}"
 USER_HASH=""
 
-[ -x "$ADDUSER" ] || { echo "missing helper: $ADDUSER" >&2; exit 1; }
-[ -x "$HASHPW" ] || { echo "missing helper: $HASHPW (reinstall the package)" >&2; exit 1; }
-[ -r "$WRITE_GRUB_CFG" ] || { echo "missing helper: $WRITE_GRUB_CFG" >&2; exit 1; }
+[ -x "$ADDUSER" ] || fail "The user-creation helper is missing: $ADDUSER. Reinstall core/comrun7-installer with upac."
+[ -x "$HASHPW" ] || fail "The password helper is missing: $HASHPW. Reinstall core/comrun7-installer with upac."
+[ -r "$WRITE_GRUB_CFG" ] || fail "The GRUB configuration helper is missing: $WRITE_GRUB_CFG. Reinstall core/comrun7-installer with upac."
 
 # Additional users can be supplied by the graphical installer as lines of:
 # name|hash|home|shell|groups|gecos|uid|gid|create_home|mode
@@ -313,7 +358,7 @@ case "$INSTALL_ROOT_PASSWORD_MODE" in
         set_shadow_hash "$TARGET/etc/shadow" root '!'
         ;;
     hash)
-        [ -n "$INSTALL_ROOT_PASSWORD_HASH" ] || { echo "root password hash is empty" >&2; exit 1; }
+        [ -n "$INSTALL_ROOT_PASSWORD_HASH" ] || fail "The root password mode is \"hash\" but no hash was provided."
         set_shadow_hash "$TARGET/etc/shadow" root "$INSTALL_ROOT_PASSWORD_HASH"
         ;;
     prompt)
@@ -321,12 +366,11 @@ case "$INSTALL_ROOT_PASSWORD_MODE" in
         set_shadow_hash "$TARGET/etc/shadow" root "$(hash_password "$PASSWORD_RESULT")"
         ;;
     same-as-user)
-        [ -n "$USER_HASH" ] || { echo "no user hash for same-as-user root mode" >&2; exit 1; }
+        [ -n "$USER_HASH" ] || fail "Root should reuse the first user password, but no user password was set. Add a user or choose another root mode."
         set_shadow_hash "$TARGET/etc/shadow" root "$USER_HASH"
         ;;
     *)
-        echo "unknown INSTALL_ROOT_PASSWORD_MODE: $INSTALL_ROOT_PASSWORD_MODE" >&2
-        exit 1
+        fail "Unknown root password mode: $INSTALL_ROOT_PASSWORD_MODE (expected lock, hash, prompt or same-as-user)."
         ;;
 esac
 
@@ -342,7 +386,7 @@ mkdir -p /mnt/comrun7/boot /mnt/comrun7/boot/efi/boot
 cp "$SRC_BOOT/vmlinuz" /mnt/comrun7/boot/vmlinuz
 cp /mnt/comrun7/boot/vmlinuz /mnt/comrun7/boot/efi/boot/vmlinuz
 if [ "$KERNEL_NEEDS_INITRD" = "1" ]; then
-    [ -f "$SRC_BOOT/initrd.gz" ] || { echo "Missing initrd.gz for this kernel profile" >&2; exit 1; }
+    [ -f "$SRC_BOOT/initrd.gz" ] || fail "The kernel needs an initrd but initrd.gz is missing on the live media."
     cp "$SRC_BOOT/initrd.gz" /mnt/comrun7/boot/initrd.gz
     cp /mnt/comrun7/boot/initrd.gz /mnt/comrun7/boot/efi/boot/initrd.gz
 fi
@@ -350,14 +394,14 @@ fi
 ROOT_UUID="$(blkid -s UUID -o value "$P3" 2>/dev/null || true)"
 case "$ROOT_ID_KIND" in
     UUID)
-        [ -n "$ROOT_UUID" ] || { echo "Cannot read root filesystem UUID" >&2; exit 1; }
+        [ -n "$ROOT_UUID" ] || fail "Cannot read the UUID of the new root filesystem $P3."
         ROOT_ID="UUID=$ROOT_UUID"
         ROOT_FSTAB="UUID=$ROOT_UUID"
         SEARCH_OPT="--fs-uuid"
         SEARCH_VALUE="$ROOT_UUID"
         ;;
     LABEL)
-        [ -n "$FS_LABEL" ] || { echo "No FS_LABEL in rootfs profile" >&2; exit 1; }
+        [ -n "$FS_LABEL" ] || fail "The root filesystem profile has no FS_LABEL, so LABEL= boot entries cannot be written."
         ROOT_ID="LABEL=$FS_LABEL"
         ROOT_FSTAB="LABEL=$FS_LABEL"
         SEARCH_OPT="--label"
@@ -370,8 +414,7 @@ case "$ROOT_ID_KIND" in
         SEARCH_VALUE=""
         ;;
     *)
-        echo "Unknown ROOT_ID_KIND: $ROOT_ID_KIND" >&2
-        exit 1
+        fail "Unknown ROOT_ID_KIND: $ROOT_ID_KIND (expected UUID, LABEL or DEV)."
         ;;
 esac
 
@@ -391,6 +434,7 @@ COMRUN7_SERIAL_ENTRY="$INSTALL_SERIAL_ENTRY" \
 # A bootloader failure must NOT be a warning: reporting success with no boot
 # code on the disk is exactly how you get an installed system that will not
 # boot.  Fail loudly if nothing was written.
+phase 5 $PHASE_TOTAL "Installing the boot loader (GRUB) for BIOS and UEFI"
 BOOTLOADER_INSTALLED=0
 if [ -d /mnt/comrun7/usr/lib/grub/x86_64-efi ]; then
     if grub-install --target=x86_64-efi --recheck \
@@ -404,31 +448,31 @@ if [ -d /mnt/comrun7/usr/lib/grub/x86_64-efi ]; then
         cp "$GRUB_CFG" /mnt/comrun7/boot/efi/grub/grub.cfg
         cp "$GRUB_CFG" /mnt/comrun7/boot/efi/boot/grub/grub.cfg
     else
-        echo "WARNING: UEFI grub-install failed" >&2
+        echo "WARNING: UEFI GRUB installation failed. The system may still boot in BIOS mode." >&2
     fi
 fi
 if [ "$INSTALL_BIOS_GRUB" = "1" ]; then
     if [ ! -d /mnt/comrun7/usr/lib/grub/i386-pc ]; then
-        echo "ERROR: BIOS GRUB was requested but i386-pc modules are missing" >&2
-        exit 1
+        fail "BIOS GRUB was requested, but its modules are missing from the live system. Re-run the install with BIOS GRUB disabled, or use a LiveCD that includes i386-pc GRUB."
     fi
     if grub-install --target=i386-pc --recheck \
         --boot-directory=/mnt/comrun7/boot \
         "$DEV"; then
         BOOTLOADER_INSTALLED=1
     else
-        echo "ERROR: BIOS grub-install failed on $DEV" >&2
-        exit 1
+        fail "GRUB could not be installed in BIOS mode on $DEV."
     fi
 fi
 if [ "$BOOTLOADER_INSTALLED" != "1" ]; then
-    echo "ERROR: no bootloader was installed; the disk will not boot" >&2
-    exit 1
+    fail "No boot loader could be installed, so this disk will NOT boot. Try again with the other boot mode (BIOS or UEFI)."
 fi
 
+phase 6 $PHASE_TOTAL "Finishing up: flushing data and unmounting"
 sync
 umount /mnt/comrun7/boot/efi 2>/dev/null || true
 umount /mnt/comrun7 2>/dev/null || true
 
-echo "comrun7 installed to $DEV"
-echo "Reboot, remove the live media, and boot from the internal disk."
+echo
+echo "comrun7 was installed to $DEV."
+echo "Remove the live media, reboot, and boot from the internal disk."
+echo "The handbook on the installed system is /usr/share/comrun7/HANDBOOK.txt."

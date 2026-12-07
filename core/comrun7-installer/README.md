@@ -1,17 +1,21 @@
 # comrun7 installer (gitupacrep package)
 
 The comrun7 installer is intentionally **not installed into the LiveCD image**.
-It is a package in the `gitupacrep` repository, so there are two supported ways
+It is a package in the `gitupacrep` repository. There are three supported ways
 to put comrun7 on a disk:
 
-1. **Scripted** - boot the LiveCD, install `core/comrun7-installer` with upac,
-   and run the guided Python TUI. It collects hostname/locale/keymap/timezone,
-   one or more users, root password mode, disk layout, then calls
-   `install-to-disk.sh`.
-2. **Manual** - boot the LiveCD and run the partitioning, copy, identity,
-   user, and GRUB commands yourself. Nothing hidden is required.
+1. **Guided** - boot the LiveCD, install `core/comrun7-installer` with upac,
+   and run `comrun7-install`. A friendly curses wizard asks for the disk,
+   the system identity, user accounts, the root password mode and the disk
+   layout, shows a summary, and then calls `install-to-disk.sh`.
+2. **Scripted** - call `install-to-disk.sh` directly with an install profile
+   for unattended installs.
+3. **Manual** - run `install-manual.sh` from the LiveCD (already shipped in
+   the image) for a self-contained, question-driven install without the TUI,
+   or do the partitioning, copy, identity, user, and GRUB steps yourself.
 
-The selected disk is erased. Double-check `DEV` before pressing Enter.
+The selected disk is erased. Nothing is written until you type `YES` on the
+confirmation screen.
 
 ## Contents
 
@@ -51,14 +55,24 @@ there.
 python3 comrun7-install.py
 ```
 
-The TUI asks for:
+The wizard is deliberately plain-language:
 
-- target disk (with an explicit destructive confirmation)
-- hostname, locale, keymap, timezone
-- one or more users, each with a masked password
-- root password mode: same as first user, separate prompt, pasted hash, or locked
-- EFI size, optional swap, BIOS GRUB, and the optional serial GRUB entry
-- a final review screen; type `YES` to start
+- every screen has a title, a short explanation and a step number
+- every field has a hint line and a working default
+- the target disk list shows size, model and a USB/removable warning
+- users are added with just username, full name (optional) and password;
+  home, shell, groups, UID/GID and permissions live under "Advanced options"
+- the root password screen explains each choice in one sentence
+- disk layout values are validated (EFI 32-8192 MiB, numeric sizes, swap
+  needs mkswap) before anything is written
+- the review screen shows all values and the `YES` prompt together
+- the install screen shows "Step N of M", a progress bar and the log tail;
+  the full log is written to `/tmp/comrun7-install.log`
+- the finish screen lists the next steps (remove media, reboot, log in,
+  read the handbook)
+
+Keyboard: arrows or `j`/`k` move, Enter selects, Tab moves between fields,
+Esc goes back, Ctrl-U clears a field.
 
 Passwords are piped into the local `comrun7-hashpw` helper and only SHA-512
 hashes are written to the generated temporary profile. No plaintext password
@@ -88,8 +102,9 @@ install-manual.sh /dev/sda
 ```
 
 From a booted LiveCD the script is at `/usr/share/comrun7/install-manual.sh`
-and from a clone of the repository at the repository root. Run it as root and
-answer the final `YES` confirmation.
+(and `/root/install-manual.sh`); in the comrun7 source tree it is
+`livecd/install-manual.sh`. Run it as root and answer the final `YES`
+confirmation.
 
 The following sections show the individual steps; they mirror what the script
 does.
