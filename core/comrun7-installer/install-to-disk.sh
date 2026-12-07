@@ -437,18 +437,40 @@ COMRUN7_SERIAL_ENTRY="$INSTALL_SERIAL_ENTRY" \
 phase 5 $PHASE_TOTAL "Installing the boot loader (GRUB) for BIOS and UEFI"
 BOOTLOADER_INSTALLED=0
 if [ -d /mnt/comrun7/usr/lib/grub/x86_64-efi ]; then
-    if grub-install --target=x86_64-efi --recheck \
-        --efi-directory=/mnt/comrun7/boot/efi \
-        --boot-directory=/mnt/comrun7/boot/efi \
-        --removable; then
+    ESP=/mnt/comrun7/boot/efi
+    SB_PAYLOAD=/usr/share/comrun7/secureboot
+    if [ -f "$SB_PAYLOAD/grubx64-esp.efi" ]; then
+        # Secure Boot chain: shim (signed by Microsoft) -> comrun7-signed
+        # GRUB -> comrun7-signed kernel.  No signing happens here: the
+        # binaries are pre-signed at image build time.
+        mkdir -p "$ESP/EFI/BOOT" "$ESP/grub" "$ESP/boot/grub"
+        cp "$SB_PAYLOAD/grubx64-esp.efi" "$ESP/EFI/BOOT/grubx64.efi"
+        if [ -f "$SB_PAYLOAD/shimx64.efi" ]; then
+            cp "$SB_PAYLOAD/shimx64.efi" "$ESP/EFI/BOOT/BOOTX64.EFI"
+        else
+            cp "$SB_PAYLOAD/grubx64-esp.efi" "$ESP/EFI/BOOT/BOOTX64.EFI"
+        fi
+        if [ -f "$SB_PAYLOAD/mmx64.efi" ]; then
+            cp "$SB_PAYLOAD/mmx64.efi" "$ESP/EFI/BOOT/mmx64.efi"
+        fi
+        cp "$SB_PAYLOAD/comrun7.cer" "$ESP/EFI/BOOT/comrun7.cer"
+        cp "$GRUB_CFG" "$ESP/grub/grub.cfg"
+        # Compatibility copies for firmware/GRUB paths that look elsewhere.
+        cp "$GRUB_CFG" "$ESP/boot/grub/grub.cfg"
         BOOTLOADER_INSTALLED=1
-        # With --boot-directory=<ESP>, GRUB looks for <ESP>/grub/grub.cfg,
-        # not <ESP>/boot/grub/grub.cfg. Copy to every path firmware may use.
-        mkdir -p /mnt/comrun7/boot/efi/grub /mnt/comrun7/boot/efi/boot/grub
-        cp "$GRUB_CFG" /mnt/comrun7/boot/efi/grub/grub.cfg
-        cp "$GRUB_CFG" /mnt/comrun7/boot/efi/boot/grub/grub.cfg
+        echo "UEFI: installed the signed shim + GRUB chain"
     else
-        echo "WARNING: UEFI GRUB installation failed. The system may still boot in BIOS mode." >&2
+        echo "WARNING: Secure Boot payloads are missing from this system." >&2
+        echo "WARNING: falling back to an UNSIGNED UEFI GRUB installation." >&2
+        if grub-install --target=x86_64-efi --recheck \
+            --efi-directory="$ESP" --boot-directory="$ESP" --removable; then
+            BOOTLOADER_INSTALLED=1
+            mkdir -p "$ESP/grub" "$ESP/boot/grub"
+            cp "$GRUB_CFG" "$ESP/grub/grub.cfg"
+            cp "$GRUB_CFG" "$ESP/boot/grub/grub.cfg"
+        else
+            echo "WARNING: UEFI GRUB installation failed. The system may still boot in BIOS mode." >&2
+        fi
     fi
 fi
 if [ "$INSTALL_BIOS_GRUB" = "1" ]; then

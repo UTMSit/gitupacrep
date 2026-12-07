@@ -93,6 +93,18 @@ The backend refuses a non-removable disk unless `COMRUN7_FORCE_DISK=1` is set.
 `INSTALL_SERIAL_ENTRY=0` keeps a single normal GRUB entry; set it to `1` if
 you also want the serial console entry.
 
+### Secure Boot
+
+The UEFI boot chain is signed: shim (Microsoft-signed) -> GRUB -> kernel,
+with GRUB and the kernel signed by the comrun7 key. The installer copies the
+pre-signed payloads from `/usr/share/comrun7/secureboot/` to the EFI system
+partition and never signs anything on the target.
+
+On a machine with Secure Boot enabled, the first boot opens MokManager:
+enroll `EFI/BOOT/comrun7.cer` from the ESP once, then reboot. The certificate
+is also installed as `/etc/comrun7/secureboot/comrun7-db.cer`. See the comrun7
+handbook, chapter 14.4, for details.
+
 ## 2. Fully manual install
 
 The same steps the backend performs are wrapped in one script:
