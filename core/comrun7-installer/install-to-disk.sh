@@ -21,7 +21,7 @@ say() {
     printf '==> %s\n' "$*"
 }
 phase() {
-    printf '==> [%s/%s] %s\n' "$1" "$PHASE_TOTAL" "$2"
+    printf '==> [%s/%s] %s\n' "$1" "$PHASE_TOTAL" "$3"
 }
 fail() {
     printf '\nERROR: %s\n' "$*" >&2
@@ -244,7 +244,9 @@ cat > "$TARGET/etc/vconsole.conf" <<EOF
 KEYMAP=$INSTALL_KEYMAP
 EOF
 
-if [ -e "$TARGET/usr/share/zoneinfo/$INSTALL_TIMEZONE" ]; then
+if [ "$INSTALL_TIMEZONE" = "UTC" ]; then
+    rm -f "$TARGET/etc/localtime"
+elif [ -e "$TARGET/usr/share/zoneinfo/$INSTALL_TIMEZONE" ]; then
     ln -sfn "../usr/share/zoneinfo/$INSTALL_TIMEZONE" "$TARGET/etc/localtime"
 else
     echo "NOTE: timezone $INSTALL_TIMEZONE does not exist on this system; UTC will be used." >&2
@@ -462,7 +464,9 @@ if [ -d /mnt/comrun7/usr/lib/grub/x86_64-efi ]; then
     else
         echo "WARNING: Secure Boot payloads are missing from this system." >&2
         echo "WARNING: falling back to an UNSIGNED UEFI GRUB installation." >&2
-        if grub-install --target=x86_64-efi --recheck \
+        GRUB_DIR_OPT=""
+        [ -d /usr/lib/grub/x86_64-efi ] && GRUB_DIR_OPT="--directory=/usr/lib/grub/x86_64-efi"
+        if grub-install --target=x86_64-efi --recheck $GRUB_DIR_OPT \
             --efi-directory="$ESP" --boot-directory="$ESP" --removable; then
             BOOTLOADER_INSTALLED=1
             mkdir -p "$ESP/grub" "$ESP/boot/grub"
@@ -477,7 +481,9 @@ if [ "$INSTALL_BIOS_GRUB" = "1" ]; then
     if [ ! -d /mnt/comrun7/usr/lib/grub/i386-pc ]; then
         fail "BIOS GRUB was requested, but its modules are missing from the live system. Re-run the install with BIOS GRUB disabled, or use a LiveCD that includes i386-pc GRUB."
     fi
-    if grub-install --target=i386-pc --recheck \
+    GRUB_DIR_OPT=""
+    [ -d /usr/lib/grub/i386-pc ] && GRUB_DIR_OPT="--directory=/usr/lib/grub/i386-pc"
+    if grub-install --target=i386-pc --recheck $GRUB_DIR_OPT \
         --boot-directory=/mnt/comrun7/boot \
         "$DEV"; then
         BOOTLOADER_INSTALLED=1
