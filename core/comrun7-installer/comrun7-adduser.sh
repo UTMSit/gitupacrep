@@ -148,7 +148,10 @@ fi
 
 printf '%s:x:%s:%s:%s:%s:%s\n' \
     "$NAME" "$UID_VALUE" "$GID_VALUE" "$GECOS" "$HOME_DIR" "$SHELL_PATH" >> "$PASSWD"
-printf '%s:%s:0:0:99999:7:::\n' "$NAME" "$hash" >> "$SHADOW"
+# lastchg must be today (days since the epoch): pam_unix treats 0 as
+# "password expired, change immediately".
+TODAY=$(( $(date +%s) / 86400 ))
+printf '%s:%s:%s:0:99999:7:::\n' "$NAME" "$hash" "$TODAY" >> "$SHADOW"
 
 if [ "$CREATE_HOME" = "1" ]; then
     mkdir -p "$ROOT$HOME_DIR"

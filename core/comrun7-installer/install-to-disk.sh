@@ -286,18 +286,20 @@ hash_password() {
     printf '%s\n' "$1" | "$HASHPW"
 }
 
+TODAY=$(( $(date +%s) / 86400 ))
+
 set_shadow_hash() {
     shadow_file="$1"
     user="$2"
     hash="$3"
-    [ -f "$shadow_file" ] || printf 'root:!:0:0:99999:7:::\n' > "$shadow_file"
+    [ -f "$shadow_file" ] || printf 'root:!:%s:0:99999:7:::\n' "$TODAY" > "$shadow_file"
     if grep -q "^$user:" "$shadow_file"; then
-        awk -F: -v u="$user" -v h="$hash" 'BEGIN { OFS = ":" }
-            $1 == u { $2 = h }
+        awk -F: -v u="$user" -v h="$hash" -v d="$TODAY" 'BEGIN { OFS = ":" }
+            $1 == u { $2 = h; $3 = d }
             { print }' "$shadow_file" > "$shadow_file.new"
     else
         cat "$shadow_file" > "$shadow_file.new"
-        printf '%s:%s:0:0:99999:7:::\n' "$user" "$hash" >> "$shadow_file.new"
+        printf '%s:%s:%s:0:99999:7:::\n' "$user" "$hash" "$TODAY" >> "$shadow_file.new"
     fi
     mv "$shadow_file.new" "$shadow_file"
     chmod 0600 "$shadow_file" 2>/dev/null || true
@@ -375,6 +377,39 @@ case "$INSTALL_ROOT_PASSWORD_MODE" in
         fail "Unknown root password mode: $INSTALL_ROOT_PASSWORD_MODE (expected lock, hash, prompt or same-as-user)."
         ;;
 esac
+
+# The LiveCD console is a root shell; the installed system gets a real login
+# prompt instead. The shell service is replaced here on the target only.
+SERVICES="$TARGET/etc/crinit/services.conf"
+if [ -f "$SERVICES" ]; then
+    awk '
+        /^\[service:shell\]/ { skip = 1; next }
+        /^\[service:/ { skip = 0 }
+        skip != 1 { print }
+    ' "$SERVICES" > "$SERVICES.new"
+    cat >> "$SERVICES.new" <<'CRINIT_GETTY'
+
+[service:utmp]
+exec=/bin/touch /run/utmp /var/log/wtmp
+oneshot=yes
+after=dbus
+
+[service:getty]
+exec=/sbin/agetty tty1 38400 linux
+restart=always
+after=utmp
+CRINIT_GETTY
+    if [ "$INSTALL_SERIAL_ENTRY" = "1" ]; then
+        cat >> "$SERVICES.new" <<'CRINIT_SERIAL'
+
+[service:getty-serial]
+exec=/sbin/agetty -L ttyS0 115200 vt100
+restart=always
+after=utmp
+CRINIT_SERIAL
+    fi
+    mv "$SERVICES.new" "$SERVICES"
+fi
 
 GRUB_CFG=/mnt/comrun7/boot/grub/grub.cfg
 KERNEL_PROFILE=/mnt/comrun7/etc/comrun7/kernel.conf
