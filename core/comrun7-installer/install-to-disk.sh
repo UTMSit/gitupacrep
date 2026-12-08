@@ -326,8 +326,20 @@ USER_HASH=""
 # The GUI leaves INSTALL_USER_NAME empty so users are created here only.
 if [ -n "$USERS_FILE" ] && [ -f "$USERS_FILE" ]; then
     first_hash=""
-    while IFS='|' read -r u_name u_hash u_home u_shell u_groups u_gecos \
-                          u_uid u_gid u_create_home u_mode; do
+    # Parse with cut, not IFS='|' read: sfsh's read collapses empty fields
+    # (uid/gid are often empty), which shifted every later field.
+    while IFS= read -r u_line; do
+        case "$u_line" in ''|'#'*) continue ;; esac
+        u_name=$(printf '%s\n' "$u_line" | cut -d'|' -f1)
+        u_hash=$(printf '%s\n' "$u_line" | cut -d'|' -f2)
+        u_home=$(printf '%s\n' "$u_line" | cut -d'|' -f3)
+        u_shell=$(printf '%s\n' "$u_line" | cut -d'|' -f4)
+        u_groups=$(printf '%s\n' "$u_line" | cut -d'|' -f5)
+        u_gecos=$(printf '%s\n' "$u_line" | cut -d'|' -f6)
+        u_uid=$(printf '%s\n' "$u_line" | cut -d'|' -f7)
+        u_gid=$(printf '%s\n' "$u_line" | cut -d'|' -f8)
+        u_create_home=$(printf '%s\n' "$u_line" | cut -d'|' -f9)
+        u_mode=$(printf '%s\n' "$u_line" | cut -d'|' -f10)
         [ -n "$u_name" ] || continue
         [ -n "$first_hash" ] || first_hash="$u_hash"
         set --
