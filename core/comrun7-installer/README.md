@@ -105,6 +105,20 @@ enroll `EFI/BOOT/comrun7.cer` from the ESP once, then reboot. The certificate
 is also installed as `/etc/comrun7/secureboot/comrun7-db.cer`. See the comrun7
 handbook, chapter 14.4, for details.
 
+### Console login on the installed system
+
+The LiveCD console is a root shell. The installer replaces that shell service
+on the target with a getty:
+
+    [service:getty]
+    exec=/sbin/agetty tty1 38400 linux
+
+plus a `utmp` oneshot and, when `INSTALL_SERIAL_ENTRY=1`, a second getty on
+`ttyS0`. The installed system therefore boots to a normal login prompt.
+Accounts log in with the password chosen in the installer; `sudo` is granted
+to `wheel`. `login` and `su` come from util-linux with Linux-PAM (sfc does not
+implement them yet).
+
 ## 2. Fully manual install
 
 The same steps the backend performs are wrapped in one script:
