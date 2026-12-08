@@ -171,6 +171,12 @@ About to install comrun7
 EVERYTHING on $DEV will be erased: partitions, files and other systems.
 
 EOF
+# The target is mounted below /mnt/comrun7. If something else is mounted on
+# /mnt (a CD, another disk), the install would fail after erasing the disk.
+if [ ! -w /mnt ]; then
+    fail "/mnt is not writable. Is another filesystem mounted there? Unmount it and run the installer again."
+fi
+
 printf 'Type YES to continue, or anything else to cancel: '
 read -r ANSWER
 [ "$ANSWER" = "YES" ] || { echo "Cancelled. Nothing was written."; exit 0; }
