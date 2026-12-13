@@ -1,0 +1,45 @@
+# utms7-sources: UTMS7 kernel/OS sources, installed to /usr/src.
+#
+# This is the sources counterpart to core/utms7 (the kernel/binary bundle
+# package): that package ships built artifacts, this one ships the source
+# tree only. Installing sources under /usr/src/utms7-${VERSION} mirrors
+# Gentoo's linux-sources package (/usr/src/linux-${VERSION}), so the
+# sources stay available on the target system for rebuilding/inspection.
+#
+# TODO: set URL/DEPENDS once the UTMS7 1.7.5 source archive has a known
+# public location. Fill in the archive URL below, e.g.:
+#   URL=https://<host>/path/to/utms7-1.7.5.tar.gz
+# (replace <host>/path with the real location; do not commit the
+# placeholder). Until then URL is left empty, like comrun-release/linux.
+NAME=utms7-sources
+VERSION=1.7.5
+REVISION=1
+URL=
+DEPENDS=""
+
+build() {
+    # Sources only: nothing to compile.
+    echo "[utms7-sources] No compilation required (sources only)"
+}
+
+upac_install() {
+    local DESTDIR="${1}"
+    local SRC_DEST="${DESTDIR}/usr/src/utms7-${VERSION}"
+
+    mkdir -p "${SRC_DEST}"
+    cp -r . "${SRC_DEST}/"
+
+    # Drop VCS metadata, build outputs, and ISO/disk artifacts; keep the
+    # sources (kernel/, lib/, apps/, include/, modules/, linux_compat/,
+    # assets/, UMK, linker.ld, docs, ...).
+    rm -rf "${SRC_DEST}/.git" \
+           "${SRC_DEST}/build" \
+           "${SRC_DEST}/iso" \
+           "${SRC_DEST}/.umk_cache" \
+           "${SRC_DEST}/.signing" \
+           "${SRC_DEST}/.config"
+    find "${SRC_DEST}" -type f \( -name '*.img' -o -name '*.iso' -o -name '*.o' \) -delete
+
+    # Gentoo linux-sources style convenience symlink.
+    ln -sf "utms7-${VERSION}" "${DESTDIR}/usr/src/utms7"
+}
