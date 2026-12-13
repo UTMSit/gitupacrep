@@ -103,18 +103,19 @@ build() {
     # kernel.bin, in <tree>/modules, or in <tree>/iso/modules (the tree
     # UTMS7's ISO build populates). No modules dir is not fatal.
     MODULES_DIR=""
-    for d in \
-        "${UTMS7_SRC:-}/modules" \
-        "${KERNEL_DIR}/modules" \
-        "${KERNEL_DIR}/../modules" \
-        "${KERNEL_DIR}/../iso/modules" \
-        modules \
-        iso/modules; do
-        if [ -n "$d" ] && [ -d "$d" ]; then
-            MODULES_DIR="$d"
-            break
-        fi
-    done
+    if [ -n "${UTMS7_SRC:-}" ] && [ -d "${UTMS7_SRC}/modules" ]; then
+        MODULES_DIR="${UTMS7_SRC}/modules"
+    elif [ -d "${KERNEL_DIR}/modules" ]; then
+        MODULES_DIR="${KERNEL_DIR}/modules"
+    elif [ -d "${KERNEL_DIR}/../modules" ]; then
+        MODULES_DIR="${KERNEL_DIR}/../modules"
+    elif [ -d "${KERNEL_DIR}/../iso/modules" ]; then
+        MODULES_DIR="${KERNEL_DIR}/../iso/modules"
+    elif [ -d modules ]; then
+        MODULES_DIR="modules"
+    elif [ -d iso/modules ]; then
+        MODULES_DIR="iso/modules"
+    fi
 
     rm -rf bundle
     mkdir -p bundle/modules
