@@ -1,0 +1,174 @@
+# utms7: UTMS7 kernel bundle, staged under /usr/share/comrun7/kernel-bundles.
+#
+# This is the binary counterpart to core/utms7-sources (which ships the
+# UTMS7 sources under /usr/src): this package ships only the finished,
+# signed kernel bundle. It does no compilation.
+#
+# Bundle layout (assembled by build() into bundle/):
+#   kernel.bin       UTMS7 Multiboot2 ELF kernel image
+#   kernel.bin.sig   detached GPG signature for kernel.bin
+#   modules/         UTMS7 modules, copied as-is when the build provides them
+#   kernel.conf      installed-system kernel profile (see build() below)
+#
+# Why /usr/share/comrun7/kernel-bundles/utms7/ and not /boot/utms7/?
+# /boot is the *target* of install-kernel.sh (it installs the active kernel
+# to /boot/kernel.bin and regenerates GRUB there). Keeping the pristine
+# staged bundle under /usr/share separates "bundle delivered by upac" from
+# "kernel currently installed in /boot", so an update can be staged and
+# then promoted (or not) with install-kernel.
+#
+# TODO: set URL once the UTMS7 1.7.5 archive has a known public location.
+# Fill in the archive URL below, e.g.:
+#   URL=https://<host>/path/to/utms7-1.7.5.tar.gz
+# (replace <host>/path with the real location; do not commit the
+# placeholder, and do not invent a URL). Until then URL is left empty,
+# like comrun-release/linux.
+#
+# Refreshing per UTMS7 release (until a public archive URL exists):
+#   1. Build UTMS7 upstream; the finished artifacts are build/kernel.bin
+#      and build/kernel.bin.sig, plus a modules directory (modules/ in the
+#      UTMS7 tree, or iso/modules/).
+#   2. Copy that finished build output into a staging directory (comrun7
+#      consumes finished UTMS7 artifacts only; no path under
+#      ~/Projects/utms7 is hardcoded here) and point the build at it:
+#        UTMS7_SRC=/path/to/staged-utms7-tree upac ogr:core/utms7
+#      (UTMS7_BUILD_DIR may instead point directly at the directory
+#      containing kernel.bin.) build() also finds build/kernel.bin /
+#      kernel.bin at the top of the unpacked source, which is what an
+#      extracted release archive will look like once URL is set.
+#   3. Bump VERSION to the new UTMS7 release and reset REVISION=1.
+#
+# Update flow on an installed system:
+#   upac -u && upac ogr:core/utms7
+#   install-kernel / /usr/share/comrun7/kernel-bundles/utms7
+# upac stages the new bundle under /usr/share/... (above); install-kernel
+# (part of the base system, /usr/sbin/install-kernel) then copies
+# kernel.bin into /boot, installs kernel.conf as /etc/comrun7/kernel.conf,
+# regenerates the GRUB config via write_grub_cfg.sh (a multiboot2 entry
+# for kernel.bin), and keeps the ESP fallback copies in sync when
+# /boot/efi/boot or /boot/efi/grub exist. Note: install-kernel currently
+# promotes only kernel.bin (+ profile) to /boot; kernel.bin.sig and
+# modules/ travel with the bundle under /usr/share/... as staged files.
+#
+# Secure Boot composition (see livecd/kernel/UTMS7-READINESS.txt):
+# kernel.bin.sig is a detached GPG signature. GRUB verifies <file>.sig
+# only under KERNEL_SIGN_ENFORCE=1, which then requires a pubkey embedded
+# in GRUB and EVERY loaded file signed by it -- kernel.bin and modules
+# alike. Composition: shim -> comrun7-signed GRUB (UTMS7 pubkey embedded)
+# -> verified kernel.bin + modules; or KERNEL_SIGN_ENFORCE=0, relying on
+# shim -> GRUB. comrun7-built modules would need signing with a key added
+# to the GRUB keyring under enforce=1. Nothing here enables enforcement.
+NAME=utms7
+VERSION=1.7.5
+REVISION=1
+URL=
+# The kernel bundle needs no deps; install-kernel is part of the base
+# system, not a build-time dependency of staging this bundle.
+DEPENDS=""
+
+build() {
+    # Prebuilt artifact only: assemble the bundle, do not compile anything.
+    #
+    # Locate kernel.bin (and its .sig alongside it) in, in order: the
+    # UTMS7_BUILD_DIR / UTMS7_SRC overrides (local refresh, see header),
+    # an unpacked archive/source tree (build/kernel.bin or kernel.bin),
+    # or anywhere shallow below the current directory.
+    KERNEL_BIN=""
+    if [ -n "${UTMS7_BUILD_DIR:-}" ] && [ -f "${UTMS7_BUILD_DIR}/kernel.bin" ]; then
+        KERNEL_BIN="${UTMS7_BUILD_DIR}/kernel.bin"
+    elif [ -n "${UTMS7_SRC:-}" ] && [ -f "${UTMS7_SRC}/build/kernel.bin" ]; then
+        KERNEL_BIN="${UTMS7_SRC}/build/kernel.bin"
+    elif [ -n "${UTMS7_SRC:-}" ] && [ -f "${UTMS7_SRC}/kernel.bin" ]; then
+        KERNEL_BIN="${UTMS7_SRC}/kernel.bin"
+    elif [ -f build/kernel.bin ]; then
+        KERNEL_BIN="build/kernel.bin"
+    elif [ -f kernel.bin ]; then
+        KERNEL_BIN="kernel.bin"
+    else
+        KERNEL_BIN=$(find . -maxdepth 3 -name kernel.bin -type f 2>/dev/null | head -n 1 || true)
+    fi
+    [ -n "$KERNEL_BIN" ] && [ -f "$KERNEL_BIN" ] || {
+        echo "[utms7] cannot find kernel.bin (set UTMS7_SRC or UTMS7_BUILD_DIR, see header)" >&2
+        exit 1
+    }
+
+    KERNEL_DIR=$(dirname "$KERNEL_BIN")
+    KERNEL_SIG="${KERNEL_DIR}/kernel.bin.sig"
+    [ -f "$KERNEL_SIG" ] || {
+        echo "[utms7] cannot find kernel.bin.sig alongside $KERNEL_BIN" >&2
+        exit 1
+    }
+
+    # Modules ride along as-is when the build provides them: next to
+    # kernel.bin, in <tree>/modules, or in <tree>/iso/modules (the tree
+    # UTMS7's ISO build populates). No modules dir is not fatal.
+    MODULES_DIR=""
+    for d in \
+        "${UTMS7_SRC:-}/modules" \
+        "${KERNEL_DIR}/modules" \
+        "${KERNEL_DIR}/../modules" \
+        "${KERNEL_DIR}/../iso/modules" \
+        modules \
+        iso/modules; do
+        if [ -n "$d" ] && [ -d "$d" ]; then
+            MODULES_DIR="$d"
+            break
+        fi
+    done
+
+    rm -rf bundle
+    mkdir -p bundle/modules
+    install -m 0644 "$KERNEL_BIN" bundle/kernel.bin
+    install -m 0644 "$KERNEL_SIG" bundle/kernel.bin.sig
+    if [ -n "$MODULES_DIR" ]; then
+        cp -a "${MODULES_DIR}/." bundle/modules/
+    else
+        echo "[utms7] warning: no modules directory found; bundle/modules is empty" >&2
+    fi
+
+    # Real UTMS7 profile for an installed system, derived from
+    # livecd/kernel/utms7.conf.example with comrun7-rooted paths (mirroring
+    # livecd/kernel/linux.conf: ${COMRUN7_ROOT:-} keeps the profile
+    # sourceable under a staging root and on the installed system, where
+    # it resolves to /usr/share/comrun7/kernel-bundles/utms7/...).
+    # One deliberate deviation from the example: KERNEL_NEEDS_INITRD=0.
+    # UTMS7 has no initramfs and boots the rootfs directly (no
+    # switch_root/pivot_root), so install-kernel must not demand an
+    # initrd.gz and write_grub_cfg.sh emits no module2 initrd line.
+    cat > bundle/kernel.conf <<'EOF'
+# UTMS7 kernel profile, installed by the core/utms7 package.
+# Sourced by install-kernel / write_grub_cfg.sh; keep POSIX-sh compatible.
+KERNEL_NAME="UTMS7 kernel"
+KERNEL_ID="utms7"
+
+# UTMS7 is a Multiboot2 ELF kernel, loaded by GRUB with `multiboot2`.
+KERNEL_BOOT_CMD="multiboot2"
+KERNEL_IMAGE_NAME="kernel.bin"
+
+# Bundle location on the installed system (see linux.conf for the
+# ${COMRUN7_ROOT:-} idiom).
+VMLINUZ_SOURCE="${COMRUN7_ROOT:-}/usr/share/comrun7/kernel-bundles/utms7/kernel.bin"
+MODULE_TREE=""
+KERNEL_MODULES_SOURCE="${COMRUN7_ROOT:-}/usr/share/comrun7/kernel-bundles/utms7/modules"
+INITRD_SOURCE=""
+
+# %ROOTID% is replaced by the installer with UUID=..., LABEL=...,
+# or a raw device path.
+KERNEL_ROOT_PARAM="comrun7.root=%ROOTID% comrun7.rootfs=%ROOTFSTYPE%"
+
+# UTMS7 boots the rootfs directly; there is no initramfs.
+KERNEL_NEEDS_INITRD=0
+KERNEL_CONSOLE="console=tty0 loglevel=3"
+KERNEL_CONSOLE_SERIAL="console=ttyS0,115200n8 loglevel=3"
+KERNEL_EXTRA=""
+KERNEL_SERIAL_ENTRY=0
+EOF
+}
+
+upac_install() {
+    DESTDIR="${1}"
+    DEST="${DESTDIR}/usr/share/comrun7/kernel-bundles/utms7"
+
+    mkdir -p "$DEST"
+    cp -a bundle/. "$DEST/"
+}
