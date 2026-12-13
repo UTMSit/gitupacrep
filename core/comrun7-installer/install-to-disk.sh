@@ -71,14 +71,26 @@ EOF
     exit 2
 fi
 
+# Kernel image name / initrd need come from the live system's kernel
+# profile: Linux uses vmlinuz+initrd.gz, UTMS7 uses kernel.bin and
+# needs no initrd.
+KERNEL_IMAGE_NAME="vmlinuz"
+KERNEL_NEEDS_INITRD=1
+if [ -f /etc/comrun7/kernel.conf ]; then
+    # shellcheck disable=SC1090
+    . /etc/comrun7/kernel.conf
+fi
+KERNEL_IMAGE_NAME="${KERNEL_IMAGE_NAME:-vmlinuz}"
+KERNEL_NEEDS_INITRD="${KERNEL_NEEDS_INITRD:-1}"
+
 SRC_BOOT=""
 for dir in /run/initramfs/cdrom/boot /boot; do
-    if [ -f "$dir/vmlinuz" ] && [ -f "$dir/initrd.gz" ]; then
+    if [ -f "$dir/$KERNEL_IMAGE_NAME" ] && { [ "$KERNEL_NEEDS_INITRD" != "1" ] || [ -f "$dir/initrd.gz" ]; }; then
         SRC_BOOT="$dir"
         break
     fi
 done
-[ -n "$SRC_BOOT" ] || fail "Cannot find the kernel (vmlinuz) and initrd.gz on the live media. Boot the LiveCD again and retry."
+[ -n "$SRC_BOOT" ] || fail "Cannot find the kernel ($KERNEL_IMAGE_NAME) on the live media. Boot the LiveCD again and retry."
 
 ROOTFS_PROFILE=/etc/comrun7/rootfs.conf
 if [ -f "$ROOTFS_PROFILE" ]; then
@@ -436,15 +448,27 @@ if [ -f "$KERNEL_PROFILE" ]; then
     . "$KERNEL_PROFILE"
 fi
 KERNEL_NEEDS_INITRD="${KERNEL_NEEDS_INITRD:-1}"
+KERNEL_IMAGE_NAME="${KERNEL_IMAGE_NAME:-vmlinuz}"
 
 mkdir -p /mnt/comrun7/boot /mnt/comrun7/boot/efi/boot
-cp "$SRC_BOOT/vmlinuz" /mnt/comrun7/boot/vmlinuz
-cp /mnt/comrun7/boot/vmlinuz /mnt/comrun7/boot/efi/boot/vmlinuz
+cp "$SRC_BOOT/$KERNEL_IMAGE_NAME" "/mnt/comrun7/boot/$KERNEL_IMAGE_NAME"
+cp "/mnt/comrun7/boot/$KERNEL_IMAGE_NAME" "/mnt/comrun7/boot/efi/boot/$KERNEL_IMAGE_NAME"
+if [ -f "$SRC_BOOT/$KERNEL_IMAGE_NAME.sig" ]; then
+    cp "$SRC_BOOT/$KERNEL_IMAGE_NAME.sig" "/mnt/comrun7/boot/$KERNEL_IMAGE_NAME.sig"
+    cp "/mnt/comrun7/boot/$KERNEL_IMAGE_NAME.sig" "/mnt/comrun7/boot/efi/boot/$KERNEL_IMAGE_NAME.sig"
+fi
 if [ "$KERNEL_NEEDS_INITRD" = "1" ]; then
     [ -f "$SRC_BOOT/initrd.gz" ] || fail "The kernel needs an initrd but initrd.gz is missing on the live media."
     cp "$SRC_BOOT/initrd.gz" /mnt/comrun7/boot/initrd.gz
     cp /mnt/comrun7/boot/initrd.gz /mnt/comrun7/boot/efi/boot/initrd.gz
 fi
+for MODDIR in "$SRC_BOOT/modules" "$(dirname "$SRC_BOOT")/modules"; do
+    if [ -d "$MODDIR" ]; then
+        rm -rf /mnt/comrun7/boot/modules
+        cp -a "$MODDIR" /mnt/comrun7/boot/modules
+        break
+    fi
+done
 
 ROOT_UUID="$(blkid -s UUID -o value "$P3" 2>/dev/null || true)"
 case "$ROOT_ID_KIND" in
@@ -483,7 +507,7 @@ fi
 
 COMRUN7_SERIAL_ENTRY="$INSTALL_SERIAL_ENTRY" \
 "$WRITE_GRUB_CFG" "$GRUB_CFG" "$ROOT_ID" "$KERNEL_PROFILE" \
-    /boot/vmlinuz /boot/initrd.gz "$SEARCH_OPT" "$SEARCH_VALUE" "$FS_NAME"
+    "/boot/$KERNEL_IMAGE_NAME" /boot/initrd.gz "$SEARCH_OPT" "$SEARCH_VALUE" "$FS_NAME"
 
 # Install both UEFI and legacy BIOS boot paths when the modules are available.
 # A bootloader failure must NOT be a warning: reporting success with no boot
