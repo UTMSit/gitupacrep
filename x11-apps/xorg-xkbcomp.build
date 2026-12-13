@@ -1,0 +1,14 @@
+NAME=xorg-xkbcomp
+VERSION=1.4.6
+REVISION=1
+URL=https://gitlab.freedesktop.org/xorg/app/xkbcomp/-/archive/xkbcomp-1.4.6/xkbcomp-1.4.6.tar.gz
+DEPENDS="libX11 libxkbfile pkg-config autoconf automake util-macros"
+
+build() {
+    ./autogen.sh --prefix=/usr
+    make -j${UPAC_JOBS:-4}
+}
+
+upac_install() {
+    make DESTDIR="${1}" install
+}

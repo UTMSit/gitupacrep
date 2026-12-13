@@ -1,0 +1,14 @@
+NAME=util-macros
+VERSION=1.20.2
+REVISION=1
+URL=https://gitlab.freedesktop.org/xorg/util/macros/-/archive/util-macros-1.20.2/util-macros-1.20.2.tar.gz
+DEPENDS="autoconf automake"
+
+build() {
+    ./autogen.sh --prefix=/usr
+    make -j${UPAC_JOBS:-4}
+}
+
+upac_install() {
+    make DESTDIR="${1}" install
+}
