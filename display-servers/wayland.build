@@ -1,6 +1,6 @@
 NAME=wayland
 VERSION=latest
-REVISION=1
+REVISION=2
 URL=https://gitlab.freedesktop.org/wayland/wayland/-/archive/main/wayland-main.tar.gz
 DEPENDS="libxml2 expat"
 
@@ -15,5 +15,5 @@ build() {
 
 upac_install() {
     cd build
-    ninja install
+    DESTDIR="${1}" ninja install
 }
