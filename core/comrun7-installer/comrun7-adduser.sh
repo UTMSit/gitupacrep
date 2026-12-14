@@ -3,7 +3,7 @@
 # Used by install-to-disk.sh and usable later from an installed system.
 set -eu
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 
 ROOT="/"
 NAME=""

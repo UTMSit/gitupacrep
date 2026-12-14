@@ -11,7 +11,7 @@
 #   3) remaining space, ext4 root filesystem
 set -eu
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 
 # Clear, parseable progress output.  The guided installer shows the "==>"
 # phase lines as a step counter and a progress bar, and people running this
