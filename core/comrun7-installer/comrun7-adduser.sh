@@ -118,15 +118,26 @@ for group in $EXTRA_GROUPS; do
         [ -f "$GSHADOW" ] || : > "$GSHADOW"
         printf '%s:*::\n' "$group" >> "$GSHADOW"
     fi
-    awk -F: -v g="$group" -v u="$NAME" 'BEGIN { OFS = ":" }
-        $1 == g {
-            n = split($4, members, ",")
-            seen = 0
-            for (i = 1; i <= n; i++) if (members[i] == u) seen = 1
-            $4 = seen ? $4 : ($4 == "" ? u : $4 "," u)
-        }
-        { print }' "$GROUP" > "$GROUP.new"
-    mv "$GROUP.new" "$GROUP"
+    # Append NAME to the group's member list unless already present.
+    # Plain shell/cut, not awk: sfc's awk rejects C-style for loops
+    # and ternary assignment, both of which an awk version needs.
+    group_line=$(grep "^$group:" "$GROUP")
+    members=$(printf '%s\n' "$group_line" | cut -d: -f4)
+    case ",$members," in
+        *",$NAME,"*) ;;
+        *)
+            if [ -n "$members" ]; then members="$members,$NAME"; else members="$NAME"; fi
+            prefix=$(printf '%s\n' "$group_line" | cut -d: -f1-3)
+            rest=$(printf '%s\n' "$group_line" | cut -d: -f5-)
+            grep -v "^$group:" "$GROUP" > "$GROUP.new" || true
+            if [ -n "$rest" ]; then
+                printf '%s:%s:%s\n' "$prefix" "$members" "$rest" >> "$GROUP.new"
+            else
+                printf '%s:%s\n' "$prefix" "$members" >> "$GROUP.new"
+            fi
+            mv "$GROUP.new" "$GROUP"
+            ;;
+    esac
 done
 
 # Shadow files are created on demand so an installed system always has them.
@@ -158,7 +169,17 @@ if [ "$CREATE_HOME" = "1" ]; then
     if [ -d "$ROOT/etc/skel" ]; then
         cp -a "$ROOT/etc/skel/." "$ROOT$HOME_DIR/"
     fi
-    chown -R "$UID_VALUE:$GID_VALUE" "$ROOT$HOME_DIR"
+    # Recursive numeric chown via python3: sfc's chown has no -R and
+    # rejects the UID:GID form, and the new user does not exist in the
+    # live system's passwd yet, so name-based chown cannot work here.
+    python3 - "$ROOT$HOME_DIR" "$UID_VALUE" "$GID_VALUE" <<'PYEOF'
+import os, sys
+root, uid, gid = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+for dirpath, dirnames, filenames in os.walk(root):
+    os.chown(dirpath, uid, gid)
+    for name in filenames:
+        os.chown(os.path.join(dirpath, name), uid, gid)
+PYEOF
     chmod "$HOME_MODE" "$ROOT$HOME_DIR"
 fi
 
