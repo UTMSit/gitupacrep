@@ -1,8 +1,8 @@
 NAME=wayland
-VERSION=latest
-REVISION=2
-URL=https://gitlab.freedesktop.org/wayland/wayland/-/archive/main/wayland-main.tar.gz
-DEPENDS="libxml2 expat"
+VERSION=1.26.0
+REVISION=3
+URL=https://gitlab.freedesktop.org/wayland/wayland/-/archive/${VERSION}/wayland-${VERSION}.tar.gz
+DEPENDS="libffi expat libxml2"
 
 build() {
     mkdir -p build && cd build

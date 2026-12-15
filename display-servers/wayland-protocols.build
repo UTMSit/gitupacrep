@@ -1,7 +1,7 @@
 NAME=wayland-protocols
-VERSION=latest
-REVISION=1
-URL=https://gitlab.freedesktop.org/wayland/wayland-protocols/-/archive/main/wayland-protocols-main.tar.gz
+VERSION=1.50
+REVISION=2
+URL=https://gitlab.freedesktop.org/wayland/wayland-protocols/-/archive/${VERSION}/wayland-protocols-${VERSION}.tar.gz
 DEPENDS="wayland"
 
 build() {
