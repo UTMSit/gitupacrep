@@ -1,0 +1,32 @@
+NAME=qt5-base
+VERSION=5.15.15
+REVISION=1
+URL=https://deb.debian.org/debian/pool/main/q/qtbase-opensource-src/qtbase-opensource-src_${VERSION}+dfsg.orig.tar.xz
+DEPENDS="zlib pcre2 libpng libjpeg-turbo freetype harfbuzz fontconfig dbus glib sqlite libxcb xcb-util xkbcommon libinput libdrm mesa wayland"
+
+# Qt 5.15.15 (Debian +dfsg tarball: bundled sqlite3.c is stripped,
+# hence -system-sqlite and the sqlite dependency). Sandbox-verified
+# host-side 2026-12-15: configure + full build + INSTALL_ROOT
+# install (qmake ignores DESTDIR; INSTALL_ROOT is the qmake way).
+# Known gaps for on-target builds: xcb-util-keysyms/image/
+# renderutil/wm and libxkbcommon-x11 have no recipes yet (they are
+# small xcb libs; qtbase's xcb plugin needs them), and the guest
+# build runs its own ./configure under sfsh (qmake's configure is
+# a shell script; untested in-guest, may hit sfsh parse limits).
+
+build() {
+    ./configure \
+        -prefix /usr \
+        -opensource -confirm-license \
+        -release -shared \
+        -system-zlib -system-pcre \
+        -system-libpng -system-libjpeg \
+        -system-freetype -system-harfbuzz \
+        -system-sqlite \
+        -nomake examples -nomake tests
+    make -j${UPAC_JOBS:-4}
+}
+
+upac_install() {
+    make install INSTALL_ROOT="${1}"
+}

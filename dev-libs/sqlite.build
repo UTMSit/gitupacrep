@@ -1,0 +1,14 @@
+NAME=sqlite
+VERSION=3.45.3
+REVISION=1
+URL=https://www.sqlite.org/2024/sqlite-autoconf-3450300.tar.gz
+DEPENDS="readline"
+
+build() {
+    ./configure --prefix=/usr --disable-static
+    make -j${UPAC_JOBS:-4}
+}
+
+upac_install() {
+    make DESTDIR="${1}" install
+}
