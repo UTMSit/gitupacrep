@@ -1,6 +1,6 @@
 NAME=ninja
 VERSION=1.12.1
-REVISION=1
+REVISION=2
 URL=https://github.com/ninja-build/ninja/archive/refs/tags/v${VERSION}.tar.gz
 DEPENDS="python"
 
@@ -10,5 +10,5 @@ build() {
 
 upac_install() {
     mkdir -p "${1}/usr/bin"
-    install -m 755 ninja "${1}/usr/bin/"
+    install -m 755 ninja "${1}/usr/bin/ninja"
 }
