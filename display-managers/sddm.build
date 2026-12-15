@@ -1,7 +1,7 @@
 NAME="sddm"
 VERSION="0.21.0"
-REVISION=1
-URL="https://github.com/sddm/sddm/releases/download/v${VERSION}/sddm-${VERSION}.tar.xz"
+REVISION=2
+URL="https://github.com/sddm/sddm/archive/refs/tags/v${VERSION}.tar.gz"
 DEPENDS="qt5-base"
 
 build() {

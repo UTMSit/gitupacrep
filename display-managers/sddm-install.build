@@ -1,0 +1,112 @@
+NAME=sddm-install
+VERSION=1
+REVISION=1
+URL=
+DEPENDS="sddm"
+
+# sddm-install: configuration package. Installing it installs sddm
+# (via DEPENDS) and configures the system so sddm starts at boot:
+#   * /etc/sddm.conf.d/10-comrun7.conf - comrun7 defaults
+#   * /etc/pam.d/sddm{,-greeter,-autologin} - comrun7 pam_unix stack
+#   * CRinit service "sddm" appended to /etc/crinit/services.conf
+#     (restart=always, after=dbus), and the tty1 getty disabled
+#     (enabled=no) so it does not fight the greeter for VT1; the
+#     serial getty is left alone as a fallback console.
+# To remove: delete the [service:sddm] section (and re-enable getty)
+# in /etc/crinit/services.conf, then remove the package.
+# Runtime needs beyond sddm itself: an X server for the default
+# x11 greeter (display-servers/xorg-server), PAM (in base), CRinit.
+
+build() {
+    mkdir -p pkgfiles/sddm.conf.d pkgfiles/pam.d
+
+    cat > pkgfiles/sddm.conf.d/10-comrun7.conf <<'EOF'
+# comrun7 defaults for SDDM (installed by sddm-install).
+# The x11 greeter is self-contained. For a Wayland greeter set
+# DisplayServer=wayland below and install weston (the default
+# CompositorCommand), e.g. DisplayServer=wayland.
+
+[General]
+DisplayServer=x11
+HaltCommand=/usr/sbin/crinit poweroff
+RebootCommand=/usr/sbin/crinit reboot
+
+[X11]
+ServerPath=/usr/bin/Xorg
+ServerArguments=-nolisten tcp
+
+[Users]
+MinimumUid=1000
+MaximumUid=60000
+DefaultPath=/usr/local/bin:/usr/bin:/bin
+
+[Autologin]
+# Autologin is off by default. Set User=<name> to enable it.
+EOF
+
+    cat > pkgfiles/pam.d/sddm <<'EOF'
+#%PAM-1.0
+# comrun7 SDDM service: same pam_unix stack as /etc/pam.d/login.
+auth     required pam_unix.so
+account  required pam_unix.so
+password required pam_unix.so
+session  required pam_unix.so
+EOF
+
+    cat > pkgfiles/pam.d/sddm-greeter <<'EOF'
+#%PAM-1.0
+# comrun7 SDDM greeter service (adapted from upstream).
+auth     required pam_env.so
+auth     required pam_permit.so
+account  required pam_permit.so
+password required pam_deny.so
+session  required pam_unix.so
+EOF
+
+    cat > pkgfiles/pam.d/sddm-autologin <<'EOF'
+#%PAM-1.0
+# comrun7 SDDM autologin service (adapted from upstream).
+auth     required pam_env.so
+auth     required pam_permit.so
+account  required pam_unix.so
+password required pam_unix.so
+session  required pam_unix.so
+EOF
+
+    cat > pkgfiles/crinit-sddm.stanza <<'EOF'
+
+# sddm: installed by "upac ogr:display-managers/sddm-install".
+# The tty1 getty is disabled by sddm-install so it does not fight
+# the greeter for VT1; the serial getty remains as fallback.
+[service:sddm]
+exec=/usr/bin/sddm
+restart=always
+after=dbus
+EOF
+}
+
+upac_install() {
+    mkdir -p "${1}/etc/sddm.conf.d" "${1}/etc/pam.d"
+    install -m 644 pkgfiles/sddm.conf.d/10-comrun7.conf "${1}/etc/sddm.conf.d/10-comrun7.conf"
+    install -m 644 pkgfiles/pam.d/sddm "${1}/etc/pam.d/sddm"
+    install -m 644 pkgfiles/pam.d/sddm-greeter "${1}/etc/pam.d/sddm-greeter"
+    install -m 644 pkgfiles/pam.d/sddm-autologin "${1}/etc/pam.d/sddm-autologin"
+
+    # Enable the service on the live system (comrun-release pattern:
+    # upac_install runs on the target root). Idempotent: safe to
+    # reinstall or upgrade over an existing configuration.
+    if [ -f /etc/crinit/services.conf ]; then
+        if grep -q '^\[service:sddm\]' /etc/crinit/services.conf; then
+            :
+        else
+            cat pkgfiles/crinit-sddm.stanza >> /etc/crinit/services.conf
+        fi
+        if grep -q '^\[service:getty\]' /etc/crinit/services.conf; then
+            if grep -A3 '^\[service:getty\]' /etc/crinit/services.conf | grep -q 'enabled=no'; then
+                :
+            else
+                sed -i '/^\[service:getty\]$/a enabled=no' /etc/crinit/services.conf
+            fi
+        fi
+    fi
+}
