@@ -1,14 +1,19 @@
 NAME=libxml2
-VERSION=latest
-REVISION=1
-URL=https://gitlab.gnome.org/GNOME/libxml2/-/archive/master/libxml2-master.tar.gz
+VERSION=2.14.6
+REVISION=2
+URL=https://gitlab.gnome.org/GNOME/libxml2/-/archive/v${VERSION}/libxml2-v${VERSION}.tar.gz
 DEPENDS="zlib"
 
 build() {
-    ./autogen.sh --prefix=/usr --without-python
-    make -j${UPAC_JOBS:-4}
+    mkdir -p build && cd build
+    meson setup .. \
+        --prefix=/usr \
+        -Dpython=disabled \
+        -Dzlib=enabled
+    ninja
 }
 
 upac_install() {
-    make install
+    cd build
+    DESTDIR="${1}" ninja install
 }
