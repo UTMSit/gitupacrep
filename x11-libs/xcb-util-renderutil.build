@@ -1,0 +1,14 @@
+NAME=xcb-util-renderutil
+VERSION=0.3.10
+REVISION=1
+URL=https://xcb.freedesktop.org/dist/xcb-util-renderutil-${VERSION}.tar.xz
+DEPENDS="libxcb xorgproto xcb-proto"
+
+build() {
+    ./configure --prefix=/usr --disable-static
+    make -j${UPAC_JOBS:-4}
+}
+
+upac_install() {
+    make DESTDIR="${1}" install
+}

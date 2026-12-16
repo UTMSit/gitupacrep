@@ -1,18 +1,15 @@
 NAME=xkbcommon
-VERSION=latest
-REVISION=1
-URL=https://github.com/xkbcommon/libxkbcommon/archive/refs/heads/master.tar.gz
-DEPENDS="xkeyboard-config"
+VERSION=1.13.3
+REVISION=2
+URL=https://github.com/xkbcommon/libxkbcommon/archive/refs/tags/xkbcommon-${VERSION}.tar.gz
+DEPENDS="xkeyboard-config libxcb"
 
 build() {
     mkdir -p build && cd build
     meson setup .. \
         --prefix=/usr \
-        -Dx11=disabled \
-        -Dcompose=disabled \
-        -Dcairo=disabled \
-        -Dtest=false \
-        -Ddoc=false
+        -Denable-x11=true \
+        -Denable-docs=false
     ninja
 }
 

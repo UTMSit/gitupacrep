@@ -1,0 +1,14 @@
+NAME=xcb-util-cursor
+VERSION=0.1.4
+REVISION=1
+URL=https://xcb.freedesktop.org/dist/xcb-util-cursor-${VERSION}.tar.xz
+DEPENDS="libxcb xcb-util-renderutil xcb-util-image xorgproto xcb-proto"
+
+build() {
+    ./configure --prefix=/usr --disable-static
+    make -j${UPAC_JOBS:-4}
+}
+
+upac_install() {
+    make DESTDIR="${1}" install
+}

@@ -1,0 +1,14 @@
+NAME=xcb-util-image
+VERSION=0.4.1
+REVISION=1
+URL=https://xcb.freedesktop.org/dist/xcb-util-image-${VERSION}.tar.xz
+DEPENDS="libxcb xcb-util xorgproto xcb-proto"
+
+build() {
+    ./configure --prefix=/usr --disable-static
+    make -j${UPAC_JOBS:-4}
+}
+
+upac_install() {
+    make DESTDIR="${1}" install
+}

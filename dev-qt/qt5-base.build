@@ -8,11 +8,10 @@ DEPENDS="zlib pcre2 libpng libjpeg-turbo freetype harfbuzz fontconfig dbus glib 
 # hence -system-sqlite and the sqlite dependency). Sandbox-verified
 # host-side 2026-12-15: configure + full build + INSTALL_ROOT
 # install (qmake ignores DESTDIR; INSTALL_ROOT is the qmake way).
-# Known gaps for on-target builds: xcb-util-keysyms/image/
-# renderutil/wm and libxkbcommon-x11 have no recipes yet (they are
-# small xcb libs; qtbase's xcb plugin needs them), and the guest
-# build runs its own ./configure under sfsh (qmake's configure is
-# a shell script; untested in-guest, may hit sfsh parse limits).
+# XCB deps (xcb-util-keysyms/image/renderutil/wm/cursor,
+# libxkbcommon-x11) now have recipes (3046597). The guest build
+# runs its own ./configure under sfsh (qmake's configure is a
+# shell script; untested in-guest, may hit sfsh parse limits).
 
 build() {
     ./configure \
