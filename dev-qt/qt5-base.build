@@ -1,6 +1,6 @@
 NAME=qt5-base
 VERSION=5.15.15
-REVISION=2
+REVISION=3
 URL=https://deb.debian.org/debian/pool/main/q/qtbase-opensource-src/qtbase-opensource-src_${VERSION}+dfsg.orig.tar.xz
 DEPENDS="zlib pcre2 libpng libjpeg-turbo freetype harfbuzz fontconfig dbus glib sqlite libxcb xcb-util xkbcommon libinput libdrm mesa wayland"
 
@@ -18,11 +18,16 @@ build() {
     # enables x86SimdAlways (AVX/AVX2/AVX512VL always compiled in),
     # which SIGILLs on pre-AVX512 CPUs. Found 2026-12-17 in the
     # host super build; never seed binaries built without this.
+    # -no-icu/-doubleconversion qt: comrun7 has no ICU or
+    # double-conversion libraries; configure otherwise links the
+    # host's (found 2026-12-17 in the seed build's ldd). Bundled
+    # double-conversion is used instead.
     ./configure \
         -prefix /usr \
         -opensource -confirm-license \
         -release -shared \
         -no-avx512 -no-avx2 -no-avx -no-sse4.2 -no-sse4.1 -no-ssse3 -no-sse3 \
+        -no-icu -doubleconversion qt \
         -system-zlib -system-pcre \
         -system-libpng -system-libjpeg \
         -system-freetype -system-harfbuzz \

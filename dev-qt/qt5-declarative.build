@@ -1,6 +1,6 @@
 NAME=qt5-declarative
 VERSION=5.15.15
-REVISION=2
+REVISION=3
 URL=https://deb.debian.org/debian/pool/main/q/qtdeclarative-opensource-src/qtdeclarative-opensource-src_${VERSION}+dfsg.orig.tar.xz
 DEPENDS="qt5-base"
 
@@ -519,6 +519,7 @@ EOF__GITMODULES
         -opensource -confirm-license \
         -release -shared \
         -no-avx512 -no-avx2 -no-avx -no-sse4.2 -no-sse4.1 -no-ssse3 -no-sse3 \
+        -no-icu -doubleconversion qt \
         -system-zlib -system-pcre \
         -system-libpng -system-libjpeg \
         -system-freetype -system-harfbuzz \
