@@ -1,6 +1,6 @@
 NAME=qt5-declarative
 VERSION=5.15.15
-REVISION=1
+REVISION=2
 URL=https://deb.debian.org/debian/pool/main/q/qtdeclarative-opensource-src/qtdeclarative-opensource-src_${VERSION}+dfsg.orig.tar.xz
 DEPENDS="qt5-base"
 
@@ -513,10 +513,12 @@ EOF__GITMODULES
     tar xJf qtbase.tar.xz
     mv qtbase-everywhere-src-5.15.15 ../super/qtbase
     cd ../super
+    # Baseline x86-64 only (SSE2): see qt5-base recipe note.
     ./configure \
         -prefix /usr \
         -opensource -confirm-license \
         -release -shared \
+        -no-avx512 -no-avx2 -no-avx -no-sse4.2 -no-sse4.1 -no-ssse3 -no-sse3 \
         -system-zlib -system-pcre \
         -system-libpng -system-libjpeg \
         -system-freetype -system-harfbuzz \

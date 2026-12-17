@@ -1,6 +1,6 @@
 NAME=qt5-base
 VERSION=5.15.15
-REVISION=1
+REVISION=2
 URL=https://deb.debian.org/debian/pool/main/q/qtbase-opensource-src/qtbase-opensource-src_${VERSION}+dfsg.orig.tar.xz
 DEPENDS="zlib pcre2 libpng libjpeg-turbo freetype harfbuzz fontconfig dbus glib sqlite libxcb xcb-util xkbcommon libinput libdrm mesa wayland"
 
@@ -14,10 +14,15 @@ DEPENDS="zlib pcre2 libpng libjpeg-turbo freetype harfbuzz fontconfig dbus glib 
 # shell script; untested in-guest, may hit sfsh parse limits).
 
 build() {
+    # Baseline x86-64 only (SSE2): without the -no-* toggles Qt
+    # enables x86SimdAlways (AVX/AVX2/AVX512VL always compiled in),
+    # which SIGILLs on pre-AVX512 CPUs. Found 2026-12-17 in the
+    # host super build; never seed binaries built without this.
     ./configure \
         -prefix /usr \
         -opensource -confirm-license \
         -release -shared \
+        -no-avx512 -no-avx2 -no-avx -no-sse4.2 -no-sse4.1 -no-ssse3 -no-sse3 \
         -system-zlib -system-pcre \
         -system-libpng -system-libjpeg \
         -system-freetype -system-harfbuzz \
