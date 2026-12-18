@@ -1,11 +1,11 @@
 NAME=libxcb
-VERSION=latest
+VERSION=1.17.0
 REVISION=1
-URL=https://gitlab.freedesktop.org/xorg/lib/libxcb/-/archive/master/libxcb-master.tar.gz
+URL=https://www.x.org/archive/individual/lib/libxcb-${VERSION}.tar.xz
 DEPENDS="xcb-proto libXau libXdmcp xorgproto"
 
 build() {
-    ./autogen.sh --prefix=/usr
+    ./configure --prefix=/usr
     make -j${UPAC_JOBS:-4}
 }
 

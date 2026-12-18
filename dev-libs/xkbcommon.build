@@ -1,6 +1,6 @@
 NAME=xkbcommon
 VERSION=1.13.3
-REVISION=2
+REVISION=3
 URL=https://github.com/xkbcommon/libxkbcommon/archive/refs/tags/xkbcommon-${VERSION}.tar.gz
 DEPENDS="xkeyboard-config libxcb"
 
@@ -9,6 +9,7 @@ build() {
     meson setup .. \
         --prefix=/usr \
         -Denable-x11=true \
+        -Denable-wayland=false \
         -Denable-docs=false
     ninja
 }

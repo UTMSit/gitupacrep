@@ -1,11 +1,11 @@
 NAME=xcb-proto
-VERSION=latest
+VERSION=1.17.0
 REVISION=1
-URL=https://gitlab.freedesktop.org/xorg/proto/xcbproto/-/archive/master/xcbproto-master.tar.gz
+URL=https://xcb.freedesktop.org/dist/xcb-proto-${VERSION}.tar.xz
 DEPENDS=""
 
 build() {
-    ./autogen.sh --prefix=/usr
+    ./configure --prefix=/usr
 }
 
 upac_install() {

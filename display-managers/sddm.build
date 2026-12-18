@@ -1,8 +1,8 @@
 NAME="sddm"
 VERSION="0.21.0"
-REVISION=3
+REVISION=4
 URL="https://github.com/sddm/sddm/archive/refs/tags/v${VERSION}.tar.gz"
-DEPENDS="qt5-base qt5-declarative qt5-tools"
+DEPENDS="qt5-base qt5-declarative qt5-tools libxcb"
 
 # Requires Qt 5.15 Core/DBus/Gui/Qml/Quick/LinguistTools/Test/
 # QuickTest (>= 5.15.0 per CMakeLists). All Qt modules now have

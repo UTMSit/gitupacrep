@@ -1,11 +1,11 @@
 NAME=libXdmcp
-VERSION=latest
+VERSION=1.1.5
 REVISION=1
-URL=https://gitlab.freedesktop.org/xorg/lib/libxdmcp/-/archive/master/libxdmcp-master.tar.gz
+URL=https://www.x.org/archive/individual/lib/libXdmcp-${VERSION}.tar.xz
 DEPENDS="xorgproto"
 
 build() {
-    ./autogen.sh --prefix=/usr
+    ./configure --prefix=/usr
     make -j${UPAC_JOBS:-4}
 }
 
