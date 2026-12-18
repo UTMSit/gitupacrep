@@ -1,11 +1,11 @@
 NAME=libxcb
 VERSION=1.17.0
-REVISION=1
+REVISION=2
 URL=https://www.x.org/archive/individual/lib/libxcb-${VERSION}.tar.xz
 DEPENDS="xcb-proto libXau libXdmcp xorgproto"
 
 build() {
-    ./configure --prefix=/usr
+    ./configure --prefix=/usr --libdir=/usr/lib64
     make -j${UPAC_JOBS:-4}
 }
 
