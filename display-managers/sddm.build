@@ -1,6 +1,6 @@
 NAME="sddm"
 VERSION="0.21.0"
-REVISION=4
+REVISION=5
 URL="https://github.com/sddm/sddm/archive/refs/tags/v${VERSION}.tar.gz"
 DEPENDS="qt5-base qt5-declarative qt5-tools libxcb"
 
@@ -16,7 +16,7 @@ DEPENDS="qt5-base qt5-declarative qt5-tools libxcb"
 build() {
     mkdir -p build
     cd build
-    cmake .. -DCMAKE_INSTALL_PREFIX=/usr
+    cmake .. -DCMAKE_INSTALL_PREFIX=/usr -DUID_MIN=1000 -DUID_MAX=60000
     make -j${UPAC_JOBS:-4}
 }
 
