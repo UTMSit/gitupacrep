@@ -1,11 +1,11 @@
 NAME=xorgproto
-VERSION=latest
+VERSION=2024.1
 REVISION=1
-URL=https://gitlab.freedesktop.org/xorg/proto/xorgproto/-/archive/master/xorgproto-master.tar.gz
+URL=https://www.x.org/archive/individual/proto/xorgproto-${VERSION}.tar.xz
 DEPENDS=""
 
 build() {
-    ./autogen.sh --prefix=/usr
+    ./configure --prefix=/usr --libdir=/usr/lib64
 }
 
 upac_install() {
