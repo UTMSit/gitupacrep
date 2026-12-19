@@ -7,7 +7,10 @@ DEPENDS=""
 build() {
     ./configure \
         --prefix=/usr \
+        --libdir=/usr/lib64 \
         --enable-jit \
+        --enable-pcre2-16 \
+        --enable-pcre2-32 \
         --disable-static
     make -j${UPAC_JOBS:-4}
 }
