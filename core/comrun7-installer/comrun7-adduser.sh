@@ -170,11 +170,16 @@ if [ "$CREATE_HOME" = "1" ]; then
         cp -a "$ROOT/etc/skel/." "$ROOT$HOME_DIR/"
     fi
     # Recursive numeric chown with sfc tools: sfc's chown has no -R and
-    # rejects the UID:GID form, and the new user does not exist in the
-    # live system's passwd yet, so name-based chown cannot work here.
-    # Use find -exec with numeric chown/chgrp (no non-sfc helper).
-    find "$ROOT$HOME_DIR" -exec chown "$UID_VALUE" {} +
-    find "$ROOT$HOME_DIR" -exec chgrp "$GID_VALUE" {} +
+    # rejects the UID:GID form, and sfc's find -exec does not run the
+    # command in this build (it prints paths instead). Walk the listing
+    # with a read loop and use numeric chown/chgrp per entry.
+    if ! find "$ROOT$HOME_DIR" | while IFS= read -r _p; do
+            chown "$UID_VALUE" "$_p" || exit 1
+            chgrp "$GID_VALUE" "$_p" || exit 1
+        done; then
+        echo "recursive chown failed for $ROOT$HOME_DIR" >&2
+        exit 1
+    fi
     chmod "$HOME_MODE" "$ROOT$HOME_DIR"
 fi
 
