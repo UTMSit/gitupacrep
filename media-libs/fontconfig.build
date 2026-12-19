@@ -9,7 +9,9 @@ build() {
         --prefix=/usr \
         --sysconfdir=/etc \
         -Ddoc=disabled \
-        -Dtests=disabled
+        -Dtests=disabled \
+        -Dc_args="-O2 -march=x86-64 -mtune=generic" \
+        -Dc_link_args="-march=x86-64"
     ninja -C build -j${UPAC_JOBS:-4}
 }
 

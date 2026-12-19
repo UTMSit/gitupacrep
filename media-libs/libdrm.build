@@ -9,7 +9,9 @@ build() {
     meson setup .. \
         --prefix=/usr \
         -Dtests=false \
-        -Dudev=true
+        -Dudev=true \
+        -Dc_args="-O2 -march=x86-64 -mtune=generic" \
+        -Dc_link_args="-march=x86-64"
     ninja
 }
 

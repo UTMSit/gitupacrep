@@ -5,6 +5,9 @@ URL="https://download.savannah.gnu.org/releases/freetype/freetype-${VERSION}.tar
 DEPENDS="zlib libpng"
 
 build() {
+    # Baseline x86-64 only; the host default may enable AVX.
+    export CFLAGS="${CFLAGS:-} -O2 -march=x86-64 -mtune=generic"
+    export LDFLAGS="${LDFLAGS:-} -march=x86-64"
     ./configure --prefix=/usr --without-harfbuzz
     make -j${UPAC_JOBS:-4}
 }

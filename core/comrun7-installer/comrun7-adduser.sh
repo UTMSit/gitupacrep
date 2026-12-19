@@ -169,17 +169,12 @@ if [ "$CREATE_HOME" = "1" ]; then
     if [ -d "$ROOT/etc/skel" ]; then
         cp -a "$ROOT/etc/skel/." "$ROOT$HOME_DIR/"
     fi
-    # Recursive numeric chown via python3: sfc's chown has no -R and
+    # Recursive numeric chown with sfc tools: sfc's chown has no -R and
     # rejects the UID:GID form, and the new user does not exist in the
     # live system's passwd yet, so name-based chown cannot work here.
-    python3 - "$ROOT$HOME_DIR" "$UID_VALUE" "$GID_VALUE" <<'PYEOF'
-import os, sys
-root, uid, gid = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-for dirpath, dirnames, filenames in os.walk(root):
-    os.chown(dirpath, uid, gid)
-    for name in filenames:
-        os.chown(os.path.join(dirpath, name), uid, gid)
-PYEOF
+    # Use find -exec with numeric chown/chgrp (no non-sfc helper).
+    find "$ROOT$HOME_DIR" -exec chown "$UID_VALUE" {} +
+    find "$ROOT$HOME_DIR" -exec chgrp "$GID_VALUE" {} +
     chmod "$HOME_MODE" "$ROOT$HOME_DIR"
 fi
 
