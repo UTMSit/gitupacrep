@@ -2,16 +2,15 @@ NAME="sddm"
 VERSION="0.21.0"
 REVISION=5
 URL="https://github.com/sddm/sddm/archive/refs/tags/v${VERSION}.tar.gz"
-DEPENDS="qt5-base qt5-declarative qt5-tools libxcb"
+DEPENDS=""
 
-# Requires Qt 5.15 Core/DBus/Gui/Qml/Quick/LinguistTools/Test/
-# QuickTest (>= 5.15.0 per CMakeLists). All Qt modules have
-# binpkgs (dev-qt/qt5-base, qt5-declarative, qt5-tools) built from
-# release tarballs (baseline-safe, march=x86-64). Runtime also
-# needs the X stack (libxcb, xorgproto, libXau, libXdmcp via
-# DEPENDS) and PAM (in base image). The source recipe builds from
-# a host sandbox with a merged Qt5/XCB prefix; a host-built binpkg
-# (display-managers/sddm-0.21.0-r5) is also published.
+# Self-contained binary package: merged Qt5 (Core/DBus/Gui/Qml/Quick/
+# Network/LinguistTools/Test), the xcb platform plugin (libqxcb.so),
+# the QML plugin tree, and the runtime libraries they need
+# (libGL/libEGL/libharfbuzz/libmd4c, the X lib set, PAM from
+# the base image). Built on the host with a merged Qt5/XCB
+# prefix; sddm binaries have $ORIGIN-based rpath.
+# Source recipe (gitupacrep) still builds from source.
 
 build() {
     mkdir -p build
