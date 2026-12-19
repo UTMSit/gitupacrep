@@ -5,13 +5,13 @@ URL="https://github.com/sddm/sddm/archive/refs/tags/v${VERSION}.tar.gz"
 DEPENDS="qt5-base qt5-declarative qt5-tools libxcb"
 
 # Requires Qt 5.15 Core/DBus/Gui/Qml/Quick/LinguistTools/Test/
-# QuickTest (>= 5.15.0 per CMakeLists). All Qt modules now have
-# recipes (qt5-base verified standalone; declarative/tools via
-# super-tree recipes, sandbox-verified). Runtime also needs an
-# X server for the default x11 greeter (display-servers/xorg-server)
-# and PAM (in base image). Recipe text updated 2026-12-16; sddm
-# itself not yet build-verified (no Qt5 on host, guest TCG build
-# impractical near-term).
+# QuickTest (>= 5.15.0 per CMakeLists). All Qt modules have
+# binpkgs (dev-qt/qt5-base, qt5-declarative, qt5-tools) built from
+# release tarballs (baseline-safe, march=x86-64). Runtime also
+# needs the X stack (libxcb, xorgproto, libXau, libXdmcp via
+# DEPENDS) and PAM (in base image). The source recipe builds from
+# a host sandbox with a merged Qt5/XCB prefix; a host-built binpkg
+# (display-managers/sddm-0.21.0-r5) is also published.
 
 build() {
     mkdir -p build
