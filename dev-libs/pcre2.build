@@ -1,5 +1,5 @@
 NAME="pcre2"
-VERSION="10.44"
+VERSION="10.47"
 REVISION=1
 URL="https://github.com/PCRE2Project/pcre2/releases/download/pcre2-${VERSION}/pcre2-${VERSION}.tar.gz"
 DEPENDS=""
