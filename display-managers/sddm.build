@@ -1,6 +1,6 @@
 NAME="sddm"
 VERSION="0.21.0"
-REVISION=5
+REVISION=6
 URL="https://github.com/sddm/sddm/archive/refs/tags/v${VERSION}.tar.gz"
 DEPENDS=""
 
@@ -10,6 +10,10 @@ DEPENDS=""
 # (libGL/libEGL/libharfbuzz/libmd4c, the X lib set, PAM from
 # the base image). Built on the host with a merged Qt5/XCB
 # prefix; sddm binaries have $ORIGIN-based rpath.
+# All bundled third-party libs (freetype, fontconfig, libdrm,
+# pcre2, glib, libudev, libuuid, libzstd, libexpat, brotli) are
+# rebuilt or taken from the rootfs with -march=x86-64 only;
+# verified free of AVX/YMM/ZMM encodings.
 # Source recipe (gitupacrep) still builds from source.
 
 build() {
